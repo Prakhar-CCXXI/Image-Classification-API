@@ -1,40 +1,30 @@
+from fastapi import FastAPI, File, UploadFile
+import uvicorn
 
-import os
-os.environ["TF_CPP_MIN_LOG_LEVEL"] = "2"
-os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
-from fastapi import FastAPI, File, UploadFile, HTTPException
-from app.predictions import predict
+from predictions import read_image, preprocess_image, predict
 
-app = FastAPI(
-    title="Image Classification API",
-    description="Upload an image and get classification results",
-    version="1.0"
-)
+app = FastAPI()
 
-@app.get("/")
-def health_check():
-    return {"status": "API is running"}
 
-@app.post("/predict")
-async def classify_image(file: UploadFile = File(...)):
-    if not file.content_type.startswith("image/"):
-        raise HTTPException(status_code=400, detail="File is not an image")
+@app.get("/index")
+def hello_world(name: str):
+    return {"message": f"Hello, {name}!"}
 
+
+@app.post("/api/predict")
+async def predict_image(file: UploadFile = File(...)):
     image_bytes = await file.read()
 
-    try:
-        predictions = predict(image_bytes)
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    image = read_image(image_bytes)
+    processed_image = preprocess_image(image)
+    prediction = predict(processed_image)
 
-    return {
-        "filename": file.filename,
-        "predictions": [
-            {
-                "label": label,
-                "class": desc,
-                "confidence": float(score)
-            }
-            for label, desc, score in predictions
-        ]
-    }
+    return prediction
+
+
+if __name__ == "__main__":
+    uvicorn.run(
+        "server:app",
+        host="0.0.0.0",
+        port=8000
+    )
